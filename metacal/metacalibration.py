@@ -150,12 +150,14 @@ class Metacal:
         self._lo = (self._npix - self._N) // 2
 
         # numpy-fft-matched k grid on the npix draw grid: dk = 2*pi/npix, plus
-        # the ifftshift reorder and the (npix-1)/2 centering phase ramp that
-        # match galsim's drawKImage to fft2(drawImage(method='no_pixel'))
+        # the ifftshift reorder and centering phase ramp that match galsim's
+        # drawKImage to fft2(drawImage(method='no_pixel')) centered inside the
+        # cropped [lo : lo + N] window (for both even and odd N).
         self._dk = 2.0 * np.pi / self._npix
         k1 = 2.0 * np.pi * np.fft.fftfreq(self._npix)
         kxg, kyg = np.meshgrid(k1, k1)
-        self._phase = np.exp(-1j * (kxg + kyg) * (self._npix - 1.0) / 2.0)
+        cen = self._lo + (self._N - 1.0) / 2.0
+        self._phase = np.exp(-1j * (kxg + kyg) * cen)
 
     def get_images(self):
         """

@@ -16,7 +16,7 @@ SCALE = 0.2
 TYPES = ('noshear', '1p', '1m')
 
 
-def _build(theta):
+def _build(theta, dim=DIM):
     """psf image, galaxy image, ngmix obs and the galsim wcs for a diagonal
     (theta None) or pure-rotation wcs"""
     if theta is None:
@@ -32,26 +32,26 @@ def _build(theta):
         dkw = {'wcs': wcs}
 
     psf = galsim.Moffat(beta=2.5, fwhm=0.9)
-    psf_im = psf.drawImage(nx=DIM, ny=DIM, **dkw).array
+    psf_im = psf.drawImage(nx=dim, ny=dim, **dkw).array
     gal_im = (
         galsim.Convolve(
             galsim.Exponential(half_light_radius=0.5).shear(g1=0.02), psf
         )
-        .drawImage(nx=DIM, ny=DIM, **dkw)
+        .drawImage(nx=dim, ny=dim, **dkw)
         .array
     )
 
     return psf_im, gal_im, wcs
 
 
-def _build_obs(theta):
+def _build_obs(theta, dim=DIM):
     from metacal.wcs import ngmix_jacobian
 
-    psf_im, gal_im, wcs = _build(theta)
+    psf_im, gal_im, wcs = _build(theta, dim=dim)
 
     jacmat = wcs.getMatrix()
 
-    cen = (DIM - 1.0) / 2.0
+    cen = (dim - 1.0) / 2.0
     jac = ngmix_jacobian(cen, cen, jacmat)
     psf_obs = ngmix.Observation(
         image=psf_im, weight=np.ones_like(psf_im), jacobian=jac
@@ -61,14 +61,15 @@ def _build_obs(theta):
     )
 
 
+@pytest.mark.parametrize('dim', [48, 51])
 @pytest.mark.parametrize('theta', [None, 30.0, 45.0])
-def test_metacal_matches_ngmix(theta):
+def test_metacal_matches_ngmix(dim, theta):
     """
     k-native metacal field equals ngmix's drawn metacal to ~machine precision,
-    edge included, for diagonal/rotated wcs and a galaxy AND a noise field
+    edge included, for diagonal/rotated wcs and even or odd stamp sizes
     """
 
-    obs = _build_obs(theta)
+    obs = _build_obs(theta, dim=dim)
     obs.noise = obs.image * 0
 
     # ngmix metacal without noise correction
